@@ -208,7 +208,7 @@ AWS_SECRET_ACCESS_KEY="your-secret-key"
 CORALINE_AWS_REGION="us-west-2"
 CORALINE_AWS_ACCESS_KEY_ID="your-coraline-access-key"
 CORALINE_AWS_SECRET_ACCESS_KEY="your-coraline-secret-key"
-CORALINE_ENDPOINT_URL="http://localhost:8000"  # For local development
+CORALINE_AWS_ENDPOINT_URL="http://localhost:8000"  # For local development
 ```
 
 ### Model Configuration

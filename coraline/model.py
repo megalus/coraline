@@ -12,7 +12,7 @@ import botocore
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from lamina.helpers import async_
 from loguru import logger
-from pydantic import BaseModel, PrivateAttr
+from pydantic import BaseModel, EmailStr, HttpUrl, PrivateAttr, SecretStr
 from stela import env
 
 from coraline import CoralConfig
@@ -43,9 +43,14 @@ class CoralModel(BaseModel):
         - tuple -> list
         - list/set/dict -> recursively normalized
         - Enum -> its value (or str(value) as fallback)
+        - HttpUrl, EmailStr, SecretStr -> str
         """
         if value is None:
             return None
+
+        # If value is a primitive, except float, just return it
+        if isinstance(value, (str, int, bool, Decimal)):
+            return value
 
         if isinstance(value, UUID):
             return str(value)
@@ -90,13 +95,11 @@ class CoralModel(BaseModel):
                 for k, v in value.items()
             }
 
-        try:
-            from pydantic import SecretStr
+        if isinstance(value, SecretStr):
+            return value.get_secret_value()
 
-            if isinstance(value, SecretStr):
-                return value.get_secret_value()
-        except ImportError:
-            pass
+        if isinstance(value, (HttpUrl, EmailStr)):
+            return str(value)
 
         try:
             import arrow

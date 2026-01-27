@@ -4,7 +4,7 @@ from enum import Enum
 from typing import Dict, List, Tuple
 
 import pytest
-from pydantic import UUID4, BaseModel, EmailStr, SecretStr
+from pydantic import UUID4, BaseModel, EmailStr, HttpUrl, SecretStr
 
 from coraline import CoralConfig, CoralModel, HashType, KeyField
 
@@ -78,6 +78,7 @@ def test_create_fields(faker):
         email: EmailStr
         password: SecretStr
         status: TestEnum
+        site: HttpUrl
 
     class TestFieldsModel(CoralModel):
         model_config = CoralConfig(
@@ -97,20 +98,21 @@ def test_create_fields(faker):
 
     # Act
     six_key = uuid.uuid4()
-    six_value = [
-        {
+    six_value = SixModel(
+        **{
             "email": faker.email(),
             "password": faker.password(),
             "status": TestEnum.ACTIVE,
+            "site": faker.url(),
         }
-    ]
+    )
     new_record = TestFieldsModel(
         field_one="test",
         field_two=42,
         field_three={"key": "value"},
         field_four=[{"list_key": "list_value"}],
         field_five=[(True, Decimal("19.99"))],
-        field_six={six_key: six_value},
+        field_six={six_key: [six_value]},
     )
     new_record.save()
     saved_record = TestFieldsModel.get(field_one="test", field_two=42)
@@ -121,9 +123,15 @@ def test_create_fields(faker):
     assert saved_record.field_three == {"key": "value"}
     assert saved_record.field_four == [{"list_key": "list_value"}]
     assert saved_record.field_five == [(True, Decimal("19.99"))]
-    assert saved_record.field_six[six_key][0].email == six_value[0]["email"]
+    assert (
+        saved_record.field_six[six_key][0].email
+        == new_record.field_six[six_key][0].email
+    )
     assert (
         saved_record.field_six[six_key][0].password.get_secret_value()
-        == six_value[0]["password"]
+        == new_record.field_six[six_key][0].password.get_secret_value()
     )
     assert saved_record.field_six[six_key][0].status == TestEnum.ACTIVE
+    assert (
+        saved_record.field_six[six_key][0].site == new_record.field_six[six_key][0].site
+    )
