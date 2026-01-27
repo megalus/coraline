@@ -1,6 +1,13 @@
 # CHANGELOG
 
 
+## v1.4.1 (2026-01-27)
+
+### Fixes
+
+* fix: enhance Pydantic model support with HttpUrl and EmailStr types, update README for endpoint configuration ([`fed2f67`](https://github.com/megalus/coraline/commit/fed2f6778ccb1d688e8949b4a6a2e2a18b573788))
+
+
 ## v1.4.0 (2025-11-19)
 
 ### Features
