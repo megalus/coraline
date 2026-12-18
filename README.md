@@ -40,6 +40,15 @@ graph TD
     F[CoralConfig] -->|Configure| B
 ```
 
+## Security
+
+- `SecretStr` fields mask values in logs and representations, but Coraline stores their plaintext value in DynamoDB. Hash passwords or encrypt sensitive data before saving them.
+- AWS credentials configured in `CoralConfig` are plain strings. Avoid logging model configuration and prefer environment variables or the AWS credential provider chain.
+- When running under `pytest` (or when `test` is in `sys.argv`), Coraline refuses to create a DynamoDB client targeting AWS endpoints. Use a local DynamoDB endpoint for tests.
+- Dependency versions are locked in `uv.lock`, audited with `pip-audit` in CI, and updated by Dependabot. Run `make audit` locally to check for known vulnerabilities.
+
+Please report security issues privately through [GitHub Security Advisories](https://github.com/megalus/coraline/security/advisories/new).
+
 ---
 
 ## Quick Start
@@ -60,15 +69,9 @@ class UserType(Enum):
 
 class Users(CoralModel):
     user_id: uuid.UUID = KeyField(
-        default=lambda: uuid.uuid4(),
-        hash_key=HashType.HASH,
-        alias="userId"
+        default=lambda: uuid.uuid4(), hash_type=HashType.HASH, alias="userId"
     )
-    user_type: UserType = KeyField(
-        ...,
-        hash_type=HashType.RANGE,
-        alias="userType"
-    )
+    user_type: UserType = KeyField(..., hash_type=HashType.RANGE, alias="userType")
     name: str
     age: int = Field(..., gt=0)
     password: SecretStr
@@ -78,12 +81,7 @@ class Users(CoralModel):
 Users.get_or_create_table()
 
 # Create and save a new user
-new_user = Users(
-    name="John Doe",
-    user_type=UserType.USER,
-    age=30,
-    password="123456"
-)
+new_user = Users(name="John Doe", user_type=UserType.USER, age=30, password="123456")
 new_user.save()
 ```
 
@@ -110,7 +108,7 @@ from coraline import (
     HashType,
     CoralConfig,
     BillingMode,
-    TableClass
+    TableClass,
 )
 from pydantic import SecretStr, Field
 
@@ -122,7 +120,7 @@ class UserType(Enum):
 
 def to_camel(string: str) -> str:
     """Convert snake_case to camelCase"""
-    return ''.join(word.capitalize() for word in string.split('_'))
+    return "".join(word.capitalize() for word in string.split("_"))
 
 
 # CoralModel is a subclass of Pydantic's BaseModel
@@ -131,41 +129,23 @@ class Users(CoralModel):
     model_config = CoralConfig(
         # Custom table name (default is the class name)
         table_name="MyUsers",
-
         # Set billing mode to PROVISIONED (default is PAY_PER_REQUEST)
         billing_mode=BillingMode.PROVISIONED,
         read_capacity_units=5,
         write_capacity_units=5,
-
         # Convert field names to camelCase in DynamoDB
         alias_generator=to_camel,
-
         # Prevent fields from being excluded when None
         protect_from_exclusion=True,
-
         # Set table storage class
         table_class=TableClass.STANDARD_INFREQUENT_ACCESS,
-
         # Add any additional parameters accepted by boto3's create_table
-        extra_table_params={
-            "Tags": [
-                {
-                    "Key": "Project",
-                    "Value": "MyProject"
-                }
-            ]
-        }
+        extra_table_params={"Tags": [{"Key": "Project", "Value": "MyProject"}]},
     )
 
     # KeyField is a subclass of Pydantic's Field
-    user_id: uuid.UUID = KeyField(
-        default=lambda: uuid.uuid4(),
-        hash_key=HashType.HASH
-    )
-    user_type: UserType = KeyField(
-        ...,
-        hash_type=HashType.RANGE
-    )
+    user_id: uuid.UUID = KeyField(default=lambda: uuid.uuid4(), hash_type=HashType.HASH)
+    user_type: UserType = KeyField(..., hash_type=HashType.RANGE)
     name: str
     age: int = Field(..., gt=0)
     password: SecretStr
@@ -218,13 +198,14 @@ You can specify AWS credentials directly in your model configuration:
 ```python
 from coraline import CoralModel, CoralConfig
 
+
 class Users(CoralModel):
     model_config = CoralConfig(
         # AWS credentials
         aws_region="us-east-1",
         aws_access_key_id="your-access-key",
         aws_secret_access_key="your-secret-key",
-        aws_endpoint_url="http://localhost:8000"  # For local development
+        aws_endpoint_url="http://localhost:8000",  # For local development
     )
 ```
 
@@ -240,16 +221,12 @@ from coraline import CoralModel, CoralConfig
 config = Config(
     region_name="us-east-1",
     endpoint_url="http://localhost:8000",
-    retries={
-        'max_attempts': 10,
-        'mode': 'standard'
-    }
+    retries={"max_attempts": 10, "mode": "standard"},
 )
 
+
 class Users(CoralModel):
-    model_config = CoralConfig(
-        aws_config=config
-    )
+    model_config = CoralConfig(aws_config=config)
 ```
 
 ### Local Development
@@ -259,10 +236,10 @@ For local development with DynamoDB Local:
 ```python
 from coraline import CoralModel, CoralConfig
 
+
 class Users(CoralModel):
     model_config = CoralConfig(
-        aws_region="local",
-        aws_endpoint_url="http://localhost:8000"
+        aws_region="local", aws_endpoint_url="http://localhost:8000"
     )
 ```
 
@@ -296,10 +273,7 @@ table_info: dict = Users.get_table_info()
 
 # Include additional describe operations
 table_info: dict = Users.get_table_info(
-    include=[
-        "describe_continuous_backups",
-        "describe_time_to_live"
-    ]
+    include=["describe_continuous_backups", "describe_time_to_live"]
 )
 ```
 
@@ -319,8 +293,7 @@ Check if a record exists by providing all hash and range keys:
 ```python
 # Check if a user exists
 user_exists: bool = Users.exists(
-    user_id="12345678-1234-1234-1234-123456789012",
-    user_type=UserType.USER
+    user_id="12345678-1234-1234-1234-123456789012", user_type=UserType.USER
 )
 ```
 
@@ -331,8 +304,7 @@ Retrieve a record by providing all hash and range keys:
 ```python
 # Get a user
 user: Users = Users.get(
-    user_id="12345678-1234-1234-1234-123456789012",
-    user_type=UserType.USER
+    user_id="12345678-1234-1234-1234-123456789012", user_type=UserType.USER
 )
 
 # Access user properties
@@ -346,12 +318,7 @@ Create a new record and save it to the table:
 
 ```python
 # Create a new user
-new_user = Users(
-    name="John Doe",
-    user_type=UserType.USER,
-    age=30,
-    password="123456"
-)
+new_user = Users(name="John Doe", user_type=UserType.USER, age=30, password="123456")
 
 # Save the user to the table
 new_user.save()
@@ -364,8 +331,7 @@ Update an existing record:
 ```python
 # Get an existing user
 user = Users.get(
-    user_id="12345678-1234-1234-1234-123456789012",
-    user_type=UserType.USER
+    user_id="12345678-1234-1234-1234-123456789012", user_type=UserType.USER
 )
 
 # Update properties
@@ -383,8 +349,7 @@ Delete an existing record:
 ```python
 # Get an existing user
 user = Users.get(
-    user_id="12345678-1234-1234-1234-123456789012",
-    user_type=UserType.USER
+    user_id="12345678-1234-1234-1234-123456789012", user_type=UserType.USER
 )
 
 # Delete the user
@@ -395,8 +360,7 @@ await user.adelete()
 
 # Verify the user no longer exists
 user_exists = Users.exists(
-    user_id="12345678-1234-1234-1234-123456789012",
-    user_type=UserType.USER
+    user_id="12345678-1234-1234-1234-123456789012", user_type=UserType.USER
 )
 assert user_exists is False
 ```
@@ -412,26 +376,36 @@ For operations not covered by Coraline's methods, you can access the boto3 clien
 client = Users.get_client()
 
 # Use any boto3 DynamoDB client method
-client.create_backup(
-    TableName=Users.get_table_name(),
-    BackupName="MyBackup"
-)
+client.create_backup(TableName=Users.get_table_name(), BackupName="MyBackup")
 
 # Or from an instance
 user = Users.get(
-    user_id="12345678-1234-1234-1234-123456789012",
-    user_type=UserType.USER
+    user_id="12345678-1234-1234-1234-123456789012", user_type=UserType.USER
 )
 user.get_client().update_time_to_live(
     TableName=user.table_name(),
-    TimeToLiveSpecification={
-        'Enabled': True,
-        'AttributeName': 'ExpirationTime'
-    }
+    TimeToLiveSpecification={"Enabled": True, "AttributeName": "ExpirationTime"},
 )
 ```
 
 ---
+
+## Development
+
+This project uses [uv](https://docs.astral.sh/uv/) for dependency management and [ruff](https://docs.astral.sh/ruff/) for linting and formatting. Python 3.11 through 3.15 are supported.
+
+```shell
+# Install dependencies and pre-commit hooks
+make install
+
+# Start DynamoDB Local (required by the test suite)
+docker compose up -d
+
+# Run tests and checks
+make test
+make lint
+make audit
+```
 
 ## Contributing
 
