@@ -11,7 +11,7 @@ These are VS Code coding guidelines. For additional input please check file loca
 
 ## Code Style
 - Follow PEP 8 guidelines for Python code style.
-- Use `pre-commit run --all` for code formatting.
+- Use `uv run pre-commit run --all-files` for linting and code formatting.
 - Unless otherwise specified in pyproject.toml, line length is 88 characters.
 
 ## Types
@@ -32,7 +32,7 @@ These are VS Code coding guidelines. For additional input please check file loca
 - Use double quotes for strings.
 
 ## Style
-- Use `black` for code formatting, via `pre-commit run -all` command.
+- Use `ruff` for linting and code formatting, via `uv run pre-commit run --all-files` command.
 
 ## Testing
 - Use `pytest` for testing.

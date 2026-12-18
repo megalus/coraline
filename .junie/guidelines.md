@@ -1,6 +1,6 @@
-Project runs on a virtualenv inside WSL. Python interpreter can be found using command `poetry env info`.
+Project runs on a virtualenv inside WSL managed by uv. Sync dependencies with `uv sync --all-extras`.
 
-Test runner is `pytest`. To run can use command `poetry run pytest -v`.
+Test runner is `pytest`. To run can use command `uv run pytest -v`.
 
 Always use the latest version of `boto` and `pydantic`.
 
@@ -10,9 +10,9 @@ Always use dataclasses for objects.
 
 Always add docstrings in objects with more than seven lines of code. Use Google style.
 
-Use `pre-commit run --all` to check for linter and format errors.
+Use `uv run pre-commit run --all-files` to check for linter and format errors.
 
-Project python version is 3.11.10.
+Supported Python versions are 3.11 through 3.15.
 
 This is a public python library hosted in PyPI. All configuration is inside `pyproject.toml` file.
 

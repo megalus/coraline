@@ -11,37 +11,71 @@ jobs:
 
     steps:
       - name: Checkout Branch
-        uses: actions/checkout@v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
-      - name: Setups Python
-        uses: actions/setup-python@v3
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          python-version: "3.10"
-      - name: Setup Poetry
-        uses: abatilo/actions-poetry@v2
+          version: "0.11.21"
+          enable-cache: true
+          python-version: "3.13"
+      - name: Install Project
+        run: uv sync --locked --all-extras
       - name: Run Pre-Commit
-        uses: pre-commit/action@v3.0.0
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+
+  security:
+    runs-on: ubuntu-latest
+    name: Audit Dependencies
+
+    steps:
+      - name: Checkout Branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.11.21"
+          enable-cache: true
+          python-version: "3.13"
+      - name: Export Runtime Dependencies
+        run: uv export --locked --all-extras --no-dev --no-emit-project --no-hashes --output-file requirements.txt
+      - name: Audit Dependencies
+        run: uvx pip-audit==2.10.1 -r requirements.txt
+
   test:
     runs-on: ubuntu-latest
-    needs: [lint]
+    needs: [lint, security]
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v3
+      - name: Checkout Branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          persist-credentials: false
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.11.21"
+          enable-cache: true
           python-version: ${{ matrix.python-version }}
-      - name: Update tools
-        run: python -m pip install --upgrade pip setuptools wheel
-      - name: Setup Poetry
-        uses: abatilo/actions-poetry@v2
       - name: Install Project
-        run: |
-          poetry install
-      - name: Run CI Tests
+        run: uv sync --locked --all-extras
+      - name: Start DynamoDB Local
         run: |
           docker compose up -d
-          poetry run pytest
+          for attempt in $(seq 1 30); do
+            if curl -s -o /dev/null http://localhost:8099; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker compose logs
+          exit 1
+      - name: Run CI Tests
+        run: uv run pytest

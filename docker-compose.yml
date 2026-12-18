@@ -1,11 +1,11 @@
 services:
- dynamodb-local:
-   command: "-jar DynamoDBLocal.jar -sharedDb -dbPath ."
-   image: "amazon/dynamodb-local"
-   container_name: dynamodb-local
-   ports:
-     - "8099:8000"
-   working_dir: /home/dynamodblocal
-   environment:
-     AWS_ACCESS_KEY_ID: 'DUMMYIDEXAMPLE'
-     AWS_SECRET_ACCESS_KEY: 'DUMMYEXAMPLEKEY'
+  dynamodb-local:
+    command: "-jar DynamoDBLocal.jar -sharedDb -dbPath ."
+    image: "amazon/dynamodb-local"
+    container_name: dynamodb-local
+    ports:
+      - "127.0.0.1:8099:8000"
+    working_dir: /home/dynamodblocal
+    environment:
+      AWS_ACCESS_KEY_ID: 'DUMMYIDEXAMPLE'
+      AWS_SECRET_ACCESS_KEY: 'DUMMYEXAMPLEKEY'

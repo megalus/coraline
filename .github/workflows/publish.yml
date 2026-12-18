@@ -4,46 +4,46 @@ on:
   push:
     branches: [ main ]
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 jobs:
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - name: Setup | Checkout Project
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
 
       - name: Setup | Force Branch
-        run: |
-          git checkout -B ${{ github.ref_name }} ${{ github.sha }}
-
-      - name: Setup | Install Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: git checkout -B "$BRANCH_NAME" "$COMMIT_SHA"
 
       - name: Release | Python Semantic Release
         id: release
-        uses: python-semantic-release/python-semantic-release@v9.10.0
+        uses: python-semantic-release/python-semantic-release@18399a7209118c6f0bcc923857ef7052cc5de5e3  # v9.10.0
         with:
           build: true
           commit: true
           push: true
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish | Build and Publish to PyPI using Poetry
+      # Requires a PyPI Trusted Publisher configured for this repository and publish.yml workflow
+      - name: Publish | Publish to PyPI
         if: steps.release.outputs.released == 'true'
-        uses: JRubics/poetry-publish@v2.0
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
         with:
-          pypi_token: ${{ secrets.POETRY_PYPI_TOKEN_PYPI }}
+          packages-dir: dist/
 
       - name: Release | Upload to GitHub Release Assets
-        uses: python-semantic-release/publish-action@v9.10.0
         if: steps.release.outputs.released == 'true'
+        uses: python-semantic-release/publish-action@28f29cbbd15cf1aa670ad6667298474fa82b434c  # v9.10.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           tag: ${{ steps.release.outputs.tag }}

@@ -1,45 +1,84 @@
+[project]
+name = "coraline"
+version = "1.4.1"
+description = "Use Pydantic Models to handle AWS DynamoDB tables"
+authors = [
+    { name = "Chris Maillefaud", email = "chrismaille@users.noreply.github.com" },
+]
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
+requires-python = ">=3.11,<4"
+keywords = ["aws", "dynamodb", "pydantic", "database"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Database",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "asbool>=0.2",
+    "inflection>=0.5.1",
+    "loguru>=0.7.0",
+    "pydantic>=2.0.0",
+    "py-lamina>=6.0.0",
+    "stela>=9.0.0",
+]
+
+[project.optional-dependencies]
+boto = ["boto3>=1.26.0"]
+
+[project.urls]
+Homepage = "https://github.com/megalus/coraline"
+Repository = "https://github.com/megalus/coraline"
+Issues = "https://github.com/megalus/coraline/issues"
+Changelog = "https://github.com/megalus/coraline/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "arrow>=1.3.0",
+    "boto3>=1.26.0",
+    "email-validator>=2.0.0",
+    "faker>=30.0.0",
+    "mypy-boto3-dynamodb>=1.26.0",
+    "phonenumbers>=8.13.0",
+    "pre-commit>=4.0.0",
+    "pydantic-extra-types>=2.0.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["coraline"]
+
 [tool.semantic_release]
 version_variables = [
     "coraline/__init__.py:__version__",
-    "pyproject.toml:version"
+    "pyproject.toml:version",
 ]
 branch = "main"
 upload_to_pypi = true
 upload_to_release = true
-build_command = "python -m pip install -U twine poetry && poetry build"
+build_command = "python -m pip install -U uv && uv build"
 
-[tool.poetry]
-name = "coraline"
-version = "1.4.1"
-description = "Use Pydantic Models to handle AWS DynamoDB tables"
-authors = ["Chris Maillefaud <chrismaille@users.noreply.github.com>"]
-license = "MIT"
-readme = "README.md"
+[tool.ruff]
+target-version = "py311"
+line-length = 88
 
-[tool.poetry.dependencies]
-python = ">=3.11,<4"
-boto3 = {version = "*", optional=true}
-pydantic = "*"
-inflection = "*"
-loguru = "*"
-py-lamina = "*"
-stela = "*"
-asbool = "*"
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "S", "UP", "W"]
 
-[tool.poetry.group.dev.dependencies]
-boto3 = "*"
-mypy-boto3-dynamodb = "*"
-Faker = "*"
-pytest = "*"
-pytest-asyncio = "*"
-arrow = "*"
-pydantic-extra-types = "*"
-email-validator = "*"
-phonenumbers = "*"
-
-[tool.poetry.extras]
-boto = ["boto3"]
-
-[build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]

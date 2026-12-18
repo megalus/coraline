@@ -1,15 +1,19 @@
 export PYTHONPATH := $(shell pwd)
 
 install:
-	@poetry install
-	@poetry run pre-commit install -f
+	@uv sync --all-extras
+	@uv run pre-commit install -f
 
 update:
-	@poetry update
-	@poetry run pre-commit autoupdate
+	@uv lock --upgrade
+	@uv run pre-commit autoupdate
 
 test:
-	@poetry run pytest -v -x -p no:warnings --cov-report term-missing --cov=./coraline
+	@uv run pytest -v -x -p no:warnings --cov-report term-missing --cov=./coraline
 
 lint:
-	@poetry run pre-commit run --all
+	@uv run pre-commit run --all-files
+
+audit:
+	@uv export --locked --all-extras --no-dev --no-emit-project --no-hashes --output-file /tmp/requirements.txt
+	@uvx pip-audit==2.10.1 -r /tmp/requirements.txt
