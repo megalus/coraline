@@ -1,6 +1,25 @@
 # CHANGELOG
 
 
+## v1.4.2 (2026-12-18)
+
+### Chores
+
+* chore: migrate to uv and ruff and add Python 3.15 support ([`bc0658a`](https://github.com/megalus/coraline/commit/bc0658adaa7bd0ea915c8bd906ede255b6913a3e))
+
+* chore: Potential fix for code scanning alert no. 1: Workflow does not contain permissions
+
+Co-authored-by: Copilot Autofix powered by AI <62310815+github-advanced-security[bot]@users.noreply.github.com> ([`685a3aa`](https://github.com/megalus/coraline/commit/685a3aa2f4f922804a658189706f9a945a029cdb))
+
+### Documentation
+
+* docs: document security notes and uv development workflow ([`f29c845`](https://github.com/megalus/coraline/commit/f29c84594fbcfe051e06292b5e61d378cc2c0d10))
+
+### Fixes
+
+* fix: harden model state handling and block AWS calls in tests ([`0ed3af8`](https://github.com/megalus/coraline/commit/0ed3af81b46eab40d6e669b27e063597fed88dd2))
+
+
 ## v1.4.1 (2026-01-27)
 
 ### Fixes

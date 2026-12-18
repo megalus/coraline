@@ -1,6 +1,6 @@
 [project]
 name = "coraline"
-version = "1.4.1"
+version = "1.4.2"
 description = "Use Pydantic Models to handle AWS DynamoDB tables"
 authors = [
     { name = "Chris Maillefaud", email = "chrismaille@users.noreply.github.com" },
