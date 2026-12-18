@@ -23,6 +23,17 @@ def test_delete_record(user_table, user_test, client, faker):
     assert user_table.exists(user_id=user_test.user_id) is True
 
 
+def test_delete_fetched_record(user_table, user_test):
+    # Arrange
+    user = user_table.get(user_id=user_test.user_id)
+
+    # Act
+    user.delete()
+
+    # Assert
+    assert user_table.exists(user_id=user_test.user_id) is False
+
+
 async def test_delete_record_async(user_table, user_test, client, faker):
     # Arrange
     created_at = arrow.utcnow().datetime

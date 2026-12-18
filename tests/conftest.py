@@ -1,7 +1,6 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Optional
 from uuid import UUID
 
 import boto3
@@ -40,10 +39,10 @@ def user_table():
 
         # Optional Extra Fields
         # https://docs.pydantic.dev/2.3/usage/types/extra_types/extra_types/
-        secret: Optional[SecretStr] = None
-        email: Optional[EmailStr] = None
-        phone: Optional[PhoneNumber] = None
-        credit_card: Optional[PaymentCardNumber] = None
+        secret: SecretStr | None = None
+        email: EmailStr | None = None
+        phone: PhoneNumber | None = None
+        credit_card: PaymentCardNumber | None = None
 
     UserTable.get_or_create_table()
     return UserTable
@@ -62,7 +61,7 @@ def redirect_link_table():
             default_factory=lambda: uuid.uuid4(), hash_type=HashType.HASH
         )
         link: str
-        created_at: datetime = Field(default_factory=datetime.utcnow)
+        created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
         ttl: int = TTLField(default=3600)
 
     RedirectLinkTable.get_or_create_table()
@@ -98,15 +97,20 @@ def user_test(user_table, client, faker):
 @pytest.fixture(scope="session")
 def client():
     yield boto3.client(
-        "dynamodb", endpoint_url="http://localhost:8099", region_name="local"
+        "dynamodb",
+        endpoint_url="http://localhost:8099",
+        region_name="local",
+        aws_access_key_id="DUMMYIDEXAMPLE",
+        aws_secret_access_key="DUMMYEXAMPLEKEY",
     )
 
 
 @pytest.fixture(autouse=True)
 def clean_db(client):
-    if "amazonaws.com" in client._endpoint.host:
+    if CoralModel._is_aws_endpoint(client.meta.endpoint_url):
         raise ValueError(
-            "During Unit Tests, you cannot create a table in AWS. Please use a local DynamoDB."
+            "During Unit Tests, you cannot use AWS DynamoDB. "
+            "Please use a local DynamoDB."
         )
     yield
     table_info = client.list_tables()

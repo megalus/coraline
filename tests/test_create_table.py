@@ -1,7 +1,6 @@
 import uuid
 from decimal import Decimal
 from enum import Enum
-from typing import Dict, List, Tuple
 
 import pytest
 from pydantic import UUID4, BaseModel, EmailStr, HttpUrl, SecretStr
@@ -63,9 +62,8 @@ def test_do_not_create_database_in_aws_during_tests():
     # Act / Assert
     with pytest.raises(ValueError) as excinfo:
         TestModel.get_or_create_table()
-        assert "During Unit Tests, you cannot create a table in AWS." in str(
-            excinfo.value
-        )
+
+    assert "During Unit Tests, you cannot use AWS DynamoDB." in str(excinfo.value)
 
 
 def test_create_fields(faker):
@@ -89,10 +87,10 @@ def test_create_fields(faker):
         )
         field_one: str = KeyField(..., hash_type=HashType.HASH)
         field_two: int = KeyField(..., hash_type=HashType.RANGE)
-        field_three: Dict[str, str]
-        field_four: List[Dict[str, str]]
-        field_five: List[Tuple[bool, Decimal]]
-        field_six: Dict[UUID4, List[SixModel]]
+        field_three: dict[str, str]
+        field_four: list[dict[str, str]]
+        field_five: list[tuple[bool, Decimal]]
+        field_six: dict[UUID4, list[SixModel]]
 
     TestFieldsModel.get_or_create_table()
 

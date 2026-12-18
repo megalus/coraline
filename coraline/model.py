@@ -1,10 +1,11 @@
 import sys
 import types
 import uuid
-from datetime import date, datetime, timezone  # ADD
+from datetime import UTC, date, datetime  # ADD
 from decimal import Decimal
 from enum import Enum
-from typing import Any, ClassVar, Dict, List, Optional, Union, get_origin
+from typing import Any, ClassVar, Union, get_origin
+from urllib.parse import urlparse
 from uuid import UUID  # ADD
 
 import boto3
@@ -16,7 +17,7 @@ from pydantic import BaseModel, EmailStr, HttpUrl, PrivateAttr, SecretStr
 from stela import env
 
 from coraline import CoralConfig
-from coraline.exceptions import CoralNotFound
+from coraline.exceptions import CoralException, CoralNotFound
 from coraline.types import BillingMode, HashType, TableClass
 
 try:
@@ -29,9 +30,9 @@ RUNNING_TESTS = "pytest" in sys.modules or "test" in sys.argv
 
 class CoralModel(BaseModel):
     model_config: ClassVar[CoralConfig] = CoralConfig()
-    _client: Optional[DynamoDBClient] = PrivateAttr(default=None)
-    _table_name: Optional[str] = PrivateAttr(default=None)
-    __query_key: Optional[Dict[str, Any]] = {}
+    _client: DynamoDBClient | None = PrivateAttr(default=None)
+    _table_name: str | None = PrivateAttr(default=None)
+    __query_key: dict[str, Any] = PrivateAttr(default_factory=dict)
 
     @staticmethod
     def _normalize_for_dynamodb(value: Any, force_string: bool = False) -> Any:
@@ -58,9 +59,9 @@ class CoralModel(BaseModel):
         if isinstance(value, datetime):
             dt = value
             if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
+                dt = dt.replace(tzinfo=UTC)
             else:
-                dt = dt.astimezone(timezone.utc)
+                dt = dt.astimezone(UTC)
             # ISO 8601 with Z
             return dt.isoformat().replace("+00:00", "Z")
 
@@ -107,9 +108,9 @@ class CoralModel(BaseModel):
             if isinstance(value, arrow.Arrow):
                 dt = value.datetime
                 if dt.tzinfo is None:
-                    dt = dt.replace(tzinfo=timezone.utc)
+                    dt = dt.replace(tzinfo=UTC)
                 else:
-                    dt = dt.astimezone(timezone.utc)
+                    dt = dt.astimezone(UTC)
                 return dt.isoformat().replace("+00:00", "Z")
         except ImportError:
             pass
@@ -129,6 +130,21 @@ class CoralModel(BaseModel):
     @classmethod
     def get_table_name(cls):
         return cls.model_config.get("table_name") or cls.__name__
+
+    @staticmethod
+    def _is_aws_endpoint(endpoint_url: str | None) -> bool:
+        """Return True when the endpoint resolves to AWS.
+
+        A missing endpoint uses the default AWS endpoint and is treated as AWS.
+        """
+        if not endpoint_url:
+            return True
+        hostname = (urlparse(endpoint_url).hostname or "").lower()
+        return (
+            hostname in {"amazonaws.com", "amazonaws.com.cn"}
+            or hostname.endswith(".amazonaws.com")
+            or hostname.endswith(".amazonaws.com.cn")
+        )
 
     @classmethod
     def _get_boto_arg(cls, env_key: str):
@@ -159,7 +175,7 @@ class CoralModel(BaseModel):
                 )
 
         # Try AWS env variables. Ex. AWS_REGION
-        # AWS Config and DynamoDB Endpoint URL does not exist as AWS Environment Variable
+        # AWS Config and Endpoint URL are not AWS environment variables
         if not value and env_key not in ["config", "aws_endpoint_url"]:
             value = env.get(env_key.upper(), raise_on_missing=False)
             if value and show_logs:
@@ -202,10 +218,15 @@ class CoralModel(BaseModel):
             message += " Using Config instance."
         if show_logs:
             logger.debug(message)
+        if RUNNING_TESTS and cls._is_aws_endpoint(client_args.get("endpoint_url")):
+            raise ValueError(
+                "During Unit Tests, you cannot use AWS DynamoDB. "
+                "Please use a local DynamoDB."
+            )
         return boto3.client("dynamodb", **client_args)
 
     @classmethod
-    def _convert_type(cls, annotation: Any, value: Optional[Any]) -> Any:
+    def _convert_type(cls, annotation: Any, value: Any | None) -> Any:
 
         def is_union() -> bool:
             # Para Python < 3.10 (typing.Union)
@@ -223,15 +244,15 @@ class CoralModel(BaseModel):
             Decimal: "N",
             bool: "BOOL",
             None: "NULL",
-            List[dict]: "L",
-            Dict[str, Any]: "M",
+            list[dict]: "L",
+            dict[str, Any]: "M",
             uuid.UUID: "S",
             bytes: "B",
-            List[bytes]: "BS",
-            List[str]: "SS",
-            List[int]: "NS",
-            List[float]: "NS",
-            List[Decimal]: "NS",
+            list[bytes]: "BS",
+            list[str]: "SS",
+            list[int]: "NS",
+            list[float]: "NS",
+            list[Decimal]: "NS",
             Any: "S",
             Enum: "S",
         }
@@ -252,7 +273,9 @@ class CoralModel(BaseModel):
 
         return dynamo_types.get(annotation, "S")
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, CoralModel):
+            return NotImplemented
         this_hash_key = None
         other_hash_key = None
         this_range_key = None
@@ -265,10 +288,10 @@ class CoralModel(BaseModel):
                 continue
             if field_info.json_schema_extra.get("dynamodb_hash_type") == HashType.HASH:
                 this_hash_key = getattr(self, field_name)
-                other_hash_key = getattr(other, field_name)
+                other_hash_key = getattr(other, field_name, None)
             if field_info.json_schema_extra.get("dynamodb_hash_type") == HashType.RANGE:
                 this_range_key = getattr(self, field_name)
-                other_range_key = getattr(other, field_name)
+                other_range_key = getattr(other, field_name, None)
         if this_hash_key is None or other_hash_key is None:
             return False
         return this_hash_key == other_hash_key and this_range_key == other_range_key
@@ -292,12 +315,7 @@ class CoralModel(BaseModel):
 
     @classmethod
     def create_table(cls):
-        # Sanity check
         client = cls._get_client()
-        if RUNNING_TESTS and "amazonaws.com" in client._endpoint.host:
-            raise ValueError(
-                "During Unit Tests, you cannot create a table in AWS. Please use a local DynamoDB."
-            )
 
         # Get Table Name
         table_name = cls.get_table_name()
@@ -390,7 +408,7 @@ class CoralModel(BaseModel):
     def save(self, **kwargs):
         """Serialize item using boto3 TypeSerializer with pre-normalization."""
         serializer: TypeSerializer = TypeSerializer()
-        dump_data: Dict[str, Any] = self.model_dump()  # keep Python types
+        dump_data: dict[str, Any] = self.model_dump()  # keep Python types
 
         normalized = {
             field_name: CoralModel._normalize_for_dynamodb(dump_data[field_name])
@@ -433,7 +451,7 @@ class CoralModel(BaseModel):
             )
 
         deserializer: TypeDeserializer = TypeDeserializer()
-        item_payload: Dict[str, Any] = {
+        item_payload: dict[str, Any] = {
             key: deserializer.deserialize(value)
             for key, value in response["Item"].items()
         }
@@ -474,7 +492,7 @@ class CoralModel(BaseModel):
         """Build DynamoDB Key using TypeSerializer after normalizing values."""
         serializer: TypeSerializer = TypeSerializer()
         client = cls._get_client()
-        key_query: Dict[str, Dict[str, Any]] = {}
+        key_query: dict[str, dict[str, Any]] = {}
 
         for field_name, field_info in cls.model_fields.items():
             if (
@@ -489,7 +507,8 @@ class CoralModel(BaseModel):
         show_logs = cls.model_config.get("show_config_logs", False)
         if show_logs:
             logger.debug(
-                f"Built key query for table {cls.get_table_name()}: {key_query}"
+                f"Built key query for table {cls.get_table_name()} "
+                f"with keys: {list(key_query)}"
             )
         return client, key_query, kwargs
 
@@ -498,6 +517,11 @@ class CoralModel(BaseModel):
         Deletes the current instance from the DynamoDB table.
         Raises CoralNotFound if the item does not exist.
         """
+        if not self.__query_key:
+            raise CoralException(
+                f"Cannot delete item from table {self.table_name()}: "
+                "no key available. Save or get the item first."
+            )
         client = self.get_client()
         response = client.delete_item(TableName=self.table_name(), Key=self.__query_key)
         if response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 200:
@@ -541,7 +565,7 @@ class CoralModel(BaseModel):
     @classmethod
     def __get_field_name(
         cls, hash_type: HashType, as_alias: bool = False
-    ) -> Optional[str]:
+    ) -> str | None:
         for field_name, field_info in cls.model_fields.items():
             if (
                 field_info.json_schema_extra is not None
@@ -551,7 +575,7 @@ class CoralModel(BaseModel):
                 return field_info.alias if as_alias else field_name
 
     @classmethod
-    def get_hash_field_name(cls, as_alias: bool = False) -> Optional[str]:
+    def get_hash_field_name(cls, as_alias: bool = False) -> str | None:
         """Get the name of the hash key field.
 
         Example:
@@ -565,7 +589,7 @@ class CoralModel(BaseModel):
         return cls.__get_field_name(HashType.HASH, as_alias)
 
     @classmethod
-    def get_range_field_name(cls, as_alias: bool = False) -> Optional[str]:
+    def get_range_field_name(cls, as_alias: bool = False) -> str | None:
         """Get the name of the range key field.
 
         Example:

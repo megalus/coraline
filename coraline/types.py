@@ -1,7 +1,7 @@
 from enum import Enum
 
 
-class TableAttr(str, Enum):
+class TableAttr(str, Enum):  # noqa: UP042
     @classmethod
     def get_default(cls):
         # Return first value from __members__
@@ -18,6 +18,6 @@ class TableClass(TableAttr):
     STANDARD_INFREQUENT_ACCESS = "STANDARD_INFREQUENT_ACCESS"
 
 
-class HashType(str, Enum):
+class HashType(str, Enum):  # noqa: UP042
     HASH = "HASH"
     RANGE = "RANGE"
